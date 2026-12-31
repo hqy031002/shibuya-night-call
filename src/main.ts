@@ -29,7 +29,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function waitForAuthUnlock(): Promise<HTMLImageElement[]> {
+function waitForAuthUnlock(onBeforeVerify?: () => void): Promise<HTMLImageElement[]> {
   const authOverlay = document.getElementById('auth-overlay');
   const authCard = document.getElementById('auth-card');
   const authForm = document.getElementById('auth-form') as HTMLFormElement | null;
@@ -56,6 +56,7 @@ function waitForAuthUnlock(): Promise<HTMLImageElement[]> {
       ev.preventDefault();
       if (busy) return;
       busy = true;
+      onBeforeVerify?.();
       authSubmit.disabled = true;
       authSubmit.textContent = '正在验证并解密…';
       if (authError) authError.textContent = '';
@@ -129,8 +130,8 @@ async function start() {
     setProgress(98, '街景建筑已就绪');
   });
 
-  // 等待用户输入正确口令并完成 6 张照片本地解密
-  const unlockedPosters = await waitForAuthUnlock();
+  // 等待用户输入正确口令并完成 6 张照片本地解密（点击提交的同步手势中提前解锁浏览器音频上下文）
+  const unlockedPosters = await waitForAuthUnlock(() => audio.prime());
 
   const defaultLoadedImages: HTMLImageElement[] = unlockedPosters;
   if (defaultLoadedImages.length > 0) {
@@ -240,6 +241,11 @@ async function start() {
 
   applyAct(2, false);
   panel.setActiveCamera('auto');
+
+  // 口令解锁进入后默认直接开启自然雨声（并在用户首次触碰画面时兜底恢复可能被系统挂起的音频）
+  audio.setEnabled(true);
+  panel.setAudioEnabled(audio.isEnabled);
+  window.addEventListener('pointerdown', () => audio.resumeIfEnabled(), { passive: true });
 
   rig.renderer.domElement.addEventListener('dblclick', () => {
     fx.launchFirework((Math.random() - 0.5) * 28, -36 - Math.random() * 16);

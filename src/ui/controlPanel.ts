@@ -16,6 +16,7 @@ export interface ControlPanelHandle {
   setActiveAct: (act: ShowAct) => void;
   setActiveCamera: (preset: CameraPreset) => void;
   setUploadedCount: (count: number) => void;
+  setAudioEnabled: (enabled: boolean) => void;
 }
 
 /** 遵循内容优先、极简低干扰设计：默认纯净全屏，次要设置收纳于原生 Popover 面板中 */
@@ -25,8 +26,8 @@ export function createControlPanel(cb: ControlPanelCallbacks): ControlPanelHandl
 
   hud.innerHTML = `
     <div class="hud-top-bar" aria-label="场景快捷操作">
-      <button type="button" class="pill-btn" id="btn-audio" title="开启或关闭雨夜氛围音效">
-        <span class="dot"></span><span id="audio-label">雨夜音效</span>
+      <button type="button" class="pill-btn" id="btn-audio" title="开启或关闭雨声">
+        <span class="dot"></span><span id="audio-label">开启雨声</span>
       </button>
       <button type="button" class="pill-btn pill-accent" id="btn-firework" title="立即发射一发跨年礼花 (Space)">
         ✦ 放烟花
@@ -118,10 +119,14 @@ export function createControlPanel(cb: ControlPanelCallbacks): ControlPanelHandl
     hintEl.classList.add('is-faded');
   }, 6500);
 
+  const syncAudioUi = (active: boolean) => {
+    audioBtn.classList.toggle('is-active', active);
+    audioLabel.textContent = active ? '雨声已开' : '开启雨声';
+  };
+
   audioBtn.addEventListener('click', () => {
     const active = cb.onToggleAudio();
-    audioBtn.classList.toggle('is-active', active);
-    audioLabel.textContent = active ? '音效已开' : '雨夜音效';
+    syncAudioUi(active);
   });
 
   fireworkBtn.addEventListener('click', () => cb.onLaunchFirework());
@@ -202,6 +207,9 @@ export function createControlPanel(cb: ControlPanelCallbacks): ControlPanelHandl
     },
     setUploadedCount(count) {
       uploadStatus.textContent = `已实时投放 ${count} 张自定义照片至全涩谷 15 块 360° 大屏`;
+    },
+    setAudioEnabled(enabled) {
+      syncAudioUi(enabled);
     },
   };
 }
