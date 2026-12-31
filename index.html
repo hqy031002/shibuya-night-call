@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070c" />
+    <meta property="og:title" content="SHIBUYA FOR YOU — 涩谷雨夜全城应援" />
+    <meta property="og:description" content="输入专属口令，点亮 360° 极简黑金雨夜涩谷十字路口实时 3D 应援" />
+    <title>SHIBUYA FOR YOU — 涩谷雨夜全城应援</title>
+    <script type="module" crossorigin src="./assets/index-DPIi8llb.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-i4g4Bgkx.css">
+  </head>
+  <body style="background:#05070c;">
+    <div id="auth-overlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div id="auth-card" class="auth-card">
+        <div class="loading-kicker">SHIBUYA CROSSING · NOIR &amp; GOLD</div>
+        <h1 id="auth-title" class="loading-title">SHIBUYA FOR YOU</h1>
+        <p class="auth-subtitle">专属通行口令 · 输入后点亮涩谷雨夜全城巨幕</p>
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="auth-input-wrap">
+            <input
+              id="auth-input"
+              class="auth-input"
+              type="password"
+              inputmode="numeric"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="请输入访问口令"
+              aria-label="访问口令"
+            />
+            <button id="auth-toggle-vis" class="auth-vis-btn" type="button" aria-label="显示或隐藏口令">显示</button>
+          </div>
+          <button id="auth-submit" class="auth-submit" type="submit">解锁并点亮全城</button>
+          <div id="auth-error" class="auth-error" role="alert"></div>
+        </form>
+      </div>
+    </div>
+
+    <div id="loading-overlay" class="loading-overlay is-hidden" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-kicker">SHIBUYA CROSSING · NOIR &amp; GOLD</div>
+        <h1 class="loading-title">SHIBUYA FOR YOU</h1>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div class="loading-meta">
+          <span id="loading-sub">正在点亮涩谷雨夜全城巨幕…</span>
+          <span id="loading-pct">0%</span>
+        </div>
+      </div>
+    </div>
+    <div id="app" aria-label="涩谷雨夜3D交互场景"></div>
+  </body>
+</html>
