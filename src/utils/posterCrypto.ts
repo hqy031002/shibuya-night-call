@@ -24,6 +24,10 @@ async function fetchEncryptedPayload(url: string): Promise<ArrayBuffer> {
   return buf;
 }
 
+export function prefetchFirstEncryptedPoster(url: string): void {
+  void fetchEncryptedPayload(url).catch(() => undefined);
+}
+
 async function decryptPayload(payload: ArrayBuffer, passcode: string): Promise<ArrayBuffer> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) {

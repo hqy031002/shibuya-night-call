@@ -8,7 +8,7 @@ import { createCameraDirector } from './scene/cameraDirector';
 import { computeTrafficState } from './scene/trafficState';
 import { AmbientAudioEngine } from './audio/ambientAudio';
 import { createControlPanel, type ShowAct } from './ui/controlPanel';
-import { unlockEncryptedPosters } from './utils/posterCrypto';
+import { prefetchFirstEncryptedPoster, unlockEncryptedPosters } from './utils/posterCrypto';
 
 const DEFAULT_POSTER_URLS = [
   './posters/xiaoyi_1.enc',
@@ -63,7 +63,7 @@ function waitForAuthUnlock(): Promise<HTMLImageElement[]> {
       try {
         const imgs = await unlockEncryptedPosters(DEFAULT_POSTER_URLS, authInput.value);
         authOverlay.classList.add('is-done');
-        window.setTimeout(() => authOverlay.remove(), 700);
+        window.setTimeout(() => authOverlay.remove(), 680);
         resolve(imgs);
       } catch (err) {
         if (authError) {
@@ -85,38 +85,34 @@ function waitForAuthUnlock(): Promise<HTMLImageElement[]> {
   });
 }
 
-async function bootstrap(unlockedPosters: HTMLImageElement[]) {
+async function start() {
   const container = document.getElementById('app');
   if (!container) return;
 
   const loadingOverlay = document.getElementById('loading-overlay');
-  loadingOverlay?.classList.remove('is-hidden');
   const loadingBarFill = document.getElementById('loading-bar-fill');
   const loadingPct = document.getElementById('loading-pct');
   const loadingSub = document.getElementById('loading-sub');
-  let maxProgress = 12;
+
+  let maxProgress = 8;
+  let modelsReady = false;
+
   const setProgress = (pct: number, label?: string) => {
     maxProgress = Math.max(maxProgress, Math.min(100, Math.round(pct)));
     if (loadingBarFill) loadingBarFill.style.width = `${maxProgress}%`;
     if (loadingPct) loadingPct.textContent = `${maxProgress}%`;
     if (label && loadingSub) loadingSub.textContent = label;
   };
-  setProgress(12, '口令验证通过，正在加载街景建筑与雨夜光影…');
-
-  const hideLoadingOverlay = () => {
-    setProgress(100, '涩谷雨夜已点亮');
-    if (loadingOverlay && !loadingOverlay.classList.contains('is-done')) {
-      window.setTimeout(() => loadingOverlay.classList.add('is-done'), 180);
-    }
-  };
 
   THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
     if (total > 0) {
-      setProgress(12 + (loaded / total) * 85, '正在加载街景建筑与雨夜光影…');
+      setProgress(10 + (loaded / total) * 86, '正在加载街景建筑与雨夜光影…');
     }
   };
 
-  // 1. 构建电影渲染管线、涩谷地标世界、动态人车与天气烟花特效
+  // 一打开网页（用户输入口令期间），立刻在后台静默预下载大楼、街道、车流与首张密文（无任何明文照片）
+  prefetchFirstEncryptedPoster(DEFAULT_POSTER_URLS[0]);
+
   const rig = createCinematicRig(container);
   const world = buildShibuyaWorld(rig.scene);
   const livingCity = buildLivingCity(rig.scene);
@@ -125,20 +121,45 @@ async function bootstrap(unlockedPosters: HTMLImageElement[]) {
 
   world.ticker.setConfig('小怡', '天天开心');
 
-  // 使用已解密的小怡 6 张高清写真海报铺满全城 15 块 360° 巨幕
+  const onResize = () => rig.resize(window.innerWidth, window.innerHeight);
+  window.addEventListener('resize', onResize);
+
+  const sceneReadyPromise = Promise.allSettled([world.readyPromise, livingCity.readyPromise]).then(() => {
+    modelsReady = true;
+    setProgress(98, '街景建筑已就绪');
+  });
+
+  // 等待用户输入正确口令并完成 6 张照片本地解密
+  const unlockedPosters = await waitForAuthUnlock();
+
   const defaultLoadedImages: HTMLImageElement[] = unlockedPosters;
   if (defaultLoadedImages.length > 0) {
     world.applyHeroImages(defaultLoadedImages);
   }
 
-  // 待核心场景及人车全部就绪（或 15 秒兜底）后平滑淡出黑金遮罩
-  const fallbackTimer = window.setTimeout(hideLoadingOverlay, 15000);
-  void Promise.allSettled([world.readyPromise, livingCity.readyPromise]).then(() => {
-    window.clearTimeout(fallbackTimer);
-    hideLoadingOverlay();
-  });
+  // 若输入口令期间后台尚未全部下完，再显示衔接后的进度条等待彻底就绪；若已下完则直接秒开亮屏
+  if (!modelsReady) {
+    loadingOverlay?.classList.remove('is-hidden');
+    setProgress(maxProgress, '口令通过，正在点亮最后街景细节…');
+    const safetyTimer = window.setTimeout(() => {
+      modelsReady = true;
+    }, 60000);
+    await Promise.race([
+      sceneReadyPromise,
+      new Promise<void>((r) => {
+        const check = () => (modelsReady ? r() : window.setTimeout(check, 60));
+        check();
+      }),
+    ]);
+    window.clearTimeout(safetyTimer);
+    setProgress(100, '涩谷雨夜已点亮');
+    loadingOverlay?.classList.add('is-done');
+    window.setTimeout(() => loadingOverlay?.remove(), 680);
+  } else {
+    loadingOverlay?.remove();
+  }
 
-  // 2. 演出导演时间轴（一开场直接全城亮起小怡 6 图 + 黑金字幕，6.5 秒后自动绽放高空鎏金烟花！）
+  // 2. 演出导演时间轴（从解锁这一刻正式起算：开场直接全城亮起小怡 6 图 + 黑金字幕，6.5 秒后高空烟花）
   let showTime = 0;
   let currentAct: ShowAct = 2;
   let manualActOverride: ShowAct | null = null;
@@ -220,12 +241,10 @@ async function bootstrap(unlockedPosters: HTMLImageElement[]) {
   applyAct(2, false);
   panel.setActiveCamera('auto');
 
-  // 双击画布直接发射礼花烟花
   rig.renderer.domElement.addEventListener('dblclick', () => {
     fx.launchFirework((Math.random() - 0.5) * 28, -36 - Math.random() * 16);
   });
 
-  // 暴露调试辅助钩子（便于自动演示或外部脚本跳转指定幕/机位）
   (window as unknown as Record<string, unknown>).__SHIBUYA__ = {
     setAct: (act: ShowAct) => applyAct(act, true),
     setCamera: (preset: Parameters<typeof director.setMode>[0]) => {
@@ -239,11 +258,15 @@ async function bootstrap(unlockedPosters: HTMLImageElement[]) {
     },
   };
 
-  // 4. 响应窗口尺寸变化
-  const onResize = () => rig.resize(window.innerWidth, window.innerHeight);
-  window.addEventListener('resize', onResize);
+  // 4. 预热一帧确保大楼与纹理同步亮出，然后启动 60fps 主渲染循环
+  const traffic0 = computeTrafficState(0);
+  director.update(0, 0.016);
+  world.update(0, 0.016, traffic0);
+  livingCity.update(0, 0.016, traffic0);
+  fx.update(0, 0.016, rig.camera.position);
+  rig.update(0, 0.016, 0, fx.flashColor);
+  rig.render();
 
-  // 5. 主渲染循环（60fps 电影级更新）
   const clock = new THREE.Clock();
   let elapsed = 0;
 
@@ -253,7 +276,6 @@ async function bootstrap(unlockedPosters: HTMLImageElement[]) {
     elapsed += dt;
     showTime += dt;
 
-    // 自动导演推进（开场即全城展示小怡 6 张海报，6.5 秒后自动升起高空鎏金烟花进入高潮！）
     if (manualActOverride === null) {
       if (showTime < 6.5) {
         if (currentAct !== 2) applyAct(2, false);
@@ -280,11 +302,6 @@ async function bootstrap(unlockedPosters: HTMLImageElement[]) {
   };
 
   animate();
-}
-
-async function start() {
-  const unlockedPosters = await waitForAuthUnlock();
-  await bootstrap(unlockedPosters);
 }
 
 void start();
